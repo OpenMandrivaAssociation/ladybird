@@ -2,6 +2,8 @@
 # Upstream release 2026.48.0, published 2026-11-26. The version stays a
 # date so it sorts with the older snapshots. 20261126 is that release.
 %define sourcedate 20261126
+# LTO debug info has overlapping address ranges, so gdb-add-index fails.
+%undefine _include_gdb_index
 
 Name:		ladybird
 Version:	0.0.0~%{sourcedate}

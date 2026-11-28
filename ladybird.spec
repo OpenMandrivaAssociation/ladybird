@@ -64,6 +64,8 @@ BuildRequires:	wuffs
 BuildRequires:	llvm-libc-headers
 BuildRequires:	pkgconfig(fontconfig)
 BuildRequires:	pkgconfig(libwoff2dec)
+# decode.h includes woff2/output.h, which ships in the encoder package.
+BuildRequires:	pkgconfig(libwoff2enc)
 BuildRequires:	pkgconfig(libjpeg)
 BuildRequires:	pkgconfig(zlib)
 BuildRequires:	pkgconfig(libpng)

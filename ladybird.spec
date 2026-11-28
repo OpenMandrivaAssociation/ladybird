@@ -73,6 +73,8 @@ BuildRequires:	pkgconfig(libswresample)
 BuildRequires:	pkgconfig(skia)
 BuildRequires:	pkgconfig(angle)
 BuildRequires:	pkgconfig(openssl)
+BuildRequires:	pkgconfig(icu-uc) >= 78.3
+BuildRequires:	pkgconfig(icu-i18n) >= 78.3
 BuildRequires:	pkgconfig(sqlite3)
 BuildRequires:	pkgconfig(libcurl)
 BuildRequires:	pkgconfig(libedit)

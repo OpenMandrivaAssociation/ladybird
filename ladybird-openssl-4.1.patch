@@ -1,0 +1,94 @@
+OpenSSL 4.1 deprecates the certificate helpers in the AIA verifier.
+ASN1_STRING_length() becomes ASN1_STRING_get_length(). Validity periods go
+through X509_check_certificate_times(), which reports the same X509_V_ERR_*
+codes. X509_check_host() and X509_check_ip_asc() still match one certificate;
+the suggested replacement verifies a whole chain, so those two calls stay and
+the deprecation warning is local. The AIA test reads the common name through
+X509_NAME_get_index_by_NID() instead of X509_NAME_get_text_by_NID().
+
+--- a/Services/RequestServer/AIA.cpp
++++ b/Services/RequestServer/AIA.cpp
+@@ -70,7 +70,7 @@
+             continue;
+ 
+         auto const* uri = access_description->location->d.uniformResourceIdentifier;
+-        auto url = ByteString { reinterpret_cast<char const*>(ASN1_STRING_get0_data(uri)), static_cast<size_t>(ASN1_STRING_length(uri)) };
++        auto url = ByteString { reinterpret_cast<char const*>(ASN1_STRING_get0_data(uri)), ASN1_STRING_get_length(uri) };
+         if (url.starts_with("http://"sv, CaseSensitivity::CaseInsensitive) && urls.size() < max_ca_issuers_urls_per_certificate)
+             urls.append(move(url));
+     }
+@@ -214,15 +214,27 @@
+ 
+     // Like curl, match an IP literal only against iPAddress names, and refuse partial wildcards such as w*.example.com.
+     // X509_check_ip_asc() returns -2 when the input is not an IP address.
++    // OpenSSL 4.1 deprecates these two calls. The suggested replacement verifies a
++    // whole chain, which this helper does not: the chain check has already run.
+     auto address_string = ByteString { address };
+-    if (auto result = X509_check_ip_asc(certificate, address_string.characters(), 0); result != -2)
+-        return result == 1;
++    int address_result;
++#pragma GCC diagnostic push
++#pragma GCC diagnostic ignored "-Wdeprecated-declarations"
++    address_result = X509_check_ip_asc(certificate, address_string.characters(), 0);
++#pragma GCC diagnostic pop
++    if (address_result != -2)
++        return address_result == 1;
+ 
+     // Like curl, match a fully qualified name such as example.com. without its trailing dot.
+     auto name = host.view();
+     if (name.ends_with('.'))
+         name = name.substring_view(0, name.length() - 1);
+-    return X509_check_host(certificate, name.characters_without_null_termination(), name.length(), X509_CHECK_FLAG_NEVER_CHECK_SUBJECT | X509_CHECK_FLAG_NO_PARTIAL_WILDCARDS, nullptr) == 1;
++    int host_result;
++#pragma GCC diagnostic push
++#pragma GCC diagnostic ignored "-Wdeprecated-declarations"
++    host_result = X509_check_host(certificate, name.characters_without_null_termination(), name.length(), X509_CHECK_FLAG_NEVER_CHECK_SUBJECT | X509_CHECK_FLAG_NO_PARTIAL_WILDCARDS, nullptr);
++#pragma GCC diagnostic pop
++    return host_result == 1;
+ }
+ 
+ // OpenSSL stops at a self-signed certificate before it checks validity periods, so check them here.
+@@ -232,16 +244,10 @@
+     auto chain_length = chain ? sk_X509_num(chain) : 0;
+     for (int i = 0; i < max(chain_length, 1); ++i) {
+         auto* certificate = chain_length > 0 ? sk_X509_value(chain, i) : leaf;
+-        auto not_before = X509_cmp_current_time(X509_get0_notBefore(certificate));
+-        if (not_before == 0)
+-            return X509_V_ERR_ERROR_IN_CERT_NOT_BEFORE_FIELD;
+-        if (not_before > 0)
+-            return X509_V_ERR_CERT_NOT_YET_VALID;
+-        auto not_after = X509_cmp_current_time(X509_get0_notAfter(certificate));
+-        if (not_after == 0)
+-            return X509_V_ERR_ERROR_IN_CERT_NOT_AFTER_FIELD;
+-        if (not_after < 0)
+-            return X509_V_ERR_CERT_HAS_EXPIRED;
++        // NULL uses the current time. Zero means the certificate is inside its validity window.
++        int error = X509_V_OK;
++        if (X509_check_certificate_times(nullptr, certificate, &error) == 0)
++            return error;
+     }
+     return X509_V_OK;
+ }
+--- a/Tests/RequestServer/TestAIA.cpp
++++ b/Tests/RequestServer/TestAIA.cpp
+@@ -40,9 +40,17 @@
+ 
+ static ByteString subject_common_name(X509* certificate)
+ {
+-    char buffer[256] = {};
+-    X509_NAME_get_text_by_NID(X509_get_subject_name(certificate), NID_commonName, buffer, sizeof(buffer));
+-    return ByteString { buffer };
++    // X509_NAME_get_text_by_NID() copies the first matching field verbatim and
++    // is deprecated in OpenSSL 4.0. These fixtures store the CN as ASCII.
++    auto* name = X509_get_subject_name(certificate);
++    auto index = X509_NAME_get_index_by_NID(name, NID_commonName, -1);
++    if (index < 0)
++        return {};
++    auto const* entry = X509_NAME_get_entry(name, index);
++    auto const* data = entry ? X509_NAME_ENTRY_get_data(entry) : nullptr;
++    if (data == nullptr)
++        return {};
++    return ByteString { reinterpret_cast<char const*>(ASN1_STRING_get0_data(data)), ASN1_STRING_get_length(data) };
+ }
+ 
+ TEST_CASE(ca_issuers_urls_returns_only_http_ca_issuers)

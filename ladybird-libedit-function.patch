@@ -1,0 +1,18 @@
+libedit's readline.h typedefs Function. The js shell includes it after
+AK headers, which have already imported AK::Function. Rename the libedit
+typedef for the duration of that include.
+
+--- a/Utilities/js.cpp
++++ b/Utilities/js.cpp
+@@ -8,7 +8,11 @@
+ #include <LibMain/Main.h>
+ 
+ #if !defined(AK_OS_WINDOWS) && !defined(AK_OS_ANDROID)
++// libedit's readline.h typedefs Function. AK has already imported its own
++// Function template into the global namespace.
++#    define Function EditLineReadlineFunction
+ #    include <editline/readline.h>
++#    undef Function
+ #endif
+ 
+ extern "C" {

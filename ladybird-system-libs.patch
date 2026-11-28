@@ -1,0 +1,38 @@
+Use the system ICU, Skia, and FFmpeg instead of Ladybird's exact vcpkg pins.
+Cooker ICU is 79.1 (the pin is 78.3 EXACT) and Skia is milestone 144 (the
+pin is 148). FFmpeg is the distribution libavcodec, not libavcodec-ladybird.
+diff --git a/Meta/CMake/check_for_dependencies.cmake b/Meta/CMake/check_for_dependencies.cmake
+--- a/Meta/CMake/check_for_dependencies.cmake
++++ b/Meta/CMake/check_for_dependencies.cmake
+@@ -29,9 +29,9 @@ pkg_check_modules(WOFF2 REQUIRED IMPORTED_TARGET libwoff2dec)
+ 
+ # TODO: Figure out if we can do this the same way on all platforms
+ if (NOT ANDROID)
+-    pkg_check_modules(AVCODEC REQUIRED IMPORTED_TARGET libavcodec-ladybird)
+-    pkg_check_modules(AVUTIL REQUIRED IMPORTED_TARGET libavutil-ladybird)
+-    pkg_check_modules(LIBSWRESAMPLE REQUIRED IMPORTED_TARGET libswresample-ladybird)
++    pkg_check_modules(AVCODEC REQUIRED IMPORTED_TARGET libavcodec)
++    pkg_check_modules(AVUTIL REQUIRED IMPORTED_TARGET libavutil)
++    pkg_check_modules(LIBSWRESAMPLE REQUIRED IMPORTED_TARGET libswresample)
+ else()
+     find_package(FFMPEG REQUIRED)
+ endif()
+@@ -108,7 +108,7 @@ else()
+ endif()
+ 
+ find_package(CURL REQUIRED)
+-find_package(ICU 78.3 EXACT REQUIRED COMPONENTS data i18n uc)
++find_package(ICU 78.3 REQUIRED COMPONENTS data i18n uc)
+ find_package(OpenSSL REQUIRED)
+ find_package(SDL3 CONFIG REQUIRED)
+ find_package(simdjson CONFIG REQUIRED)
+@@ -166,7 +166,8 @@ else()
+       endif()
+     endforeach()
+ 
+-    pkg_check_modules(skia skia=${SKIA_REQUIRED_VERSION} REQUIRED IMPORTED_TARGET skia)
++    # The vcpkg pin is milestone 148. Accept the installed Skia.
++    pkg_check_modules(skia REQUIRED IMPORTED_TARGET skia)
+     set(SKIA_TARGET PkgConfig::skia)
+     set_property(TARGET PkgConfig::skia APPEND PROPERTY INTERFACE_COMPILE_DEFINITIONS "SKCMS_DLL")
+ endif()

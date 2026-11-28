@@ -1,0 +1,18 @@
+Wuffs' amalgamated header has a C++ wrapper whose virtual methods do not
+say override. Ladybird compiles that header into the GIF loader with -Werror.
+
+--- a/Libraries/LibGfx/ImageFormats/GIFLoader.cpp
++++ b/Libraries/LibGfx/ImageFormats/GIFLoader.cpp
+@@ -24,7 +24,12 @@
+ #define WUFFS_CONFIG__MODULE__GIF
+ #define WUFFS_CONFIG__MODULE__LZW
+ 
++// Wuffs ships one amalgamated C file with a small C++ wrapper. Those virtual
++// methods do not say override, and this tree builds with -Werror.
++#pragma GCC diagnostic push
++#pragma GCC diagnostic ignored "-Wsuggest-override"
+ #include <wuffs/wuffs-v0.3.c>
++#pragma GCC diagnostic pop
+ 
+ template<>
+ constexpr bool AllocatedWithSystemAllocator<wuffs_gif__decoder> = true;

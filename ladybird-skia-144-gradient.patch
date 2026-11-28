@@ -1,0 +1,193 @@
+Skia 144 has the gradient interpolation Ladybird uses, on SkGradientShader
+rather than the later SkGradient / SkShaders helpers. Map those calls when
+effects/SkGradient.h is not installed. The same milestone stores HDR light
+levels as floats and has no tone-map color filter, so that path falls back
+to drawing the original frame.
+
+--- a/Services/Compositor/Canvas2DCommandPlayer.cpp
++++ b/Services/Compositor/Canvas2DCommandPlayer.cpp
+@@ -30,7 +30,7 @@
+ #include <core/SkPathBuilder.h>
+ #include <core/SkSurface.h>
+ #include <effects/SkDashPathEffect.h>
+-#include <effects/SkGradient.h>
++#include <Compositor/SkGradient144.h>
+ #include <effects/SkImageFilters.h>
+ 
+ // NB: GPU canvases share the compositor's Skia context.
+--- a/Services/Compositor/DisplayListPlayerSkia.cpp
++++ b/Services/Compositor/DisplayListPlayerSkia.cpp
+@@ -26,7 +26,7 @@
+ #include <core/SkSurfaceProps.h>
+ #include <core/SkTextBlob.h>
+ #include <effects/SkDashPathEffect.h>
+-#include <effects/SkGradient.h>
++#include <Compositor/SkGradient144.h>
+ #include <effects/SkImageFilters.h>
+ #include <effects/SkLumaColorFilter.h>
+ #include <effects/SkRuntimeEffect.h>
+--- /dev/null
++++ b/Services/Compositor/SkGradient144.h
+@@ -0,0 +1,102 @@
++/*
++ * Copyright (c) 2026, Bernhard Rosenkränzer <bero@lindev.ch>
++ *
++ * SPDX-License-Identifier: BSD-2-Clause
++ */
++
++#pragma once
++
++// Skia milestone 144 puts gradient interpolation on SkGradientShader.
++// Later milestones wrap those same arguments as SkGradient and
++// SkShaders::LinearGradient / RadialGradient / TwoPointConicalGradient /
++// SweepGradient. Use the newer header when it is installed.
++
++#if __has_include(<effects/SkGradient.h>)
++#    include <effects/SkGradient.h>
++#else
++
++#    include <core/SkSpan.h>
++#    include <effects/SkGradientShader.h>
++
++struct SkGradient {
++    using Interpolation = SkGradientShader::Interpolation;
++
++    struct Colors {
++        SkSpan<SkColor4f const> fColors;
++        SkSpan<float const> fPositions;
++        SkTileMode fTileMode = SkTileMode::kClamp;
++        sk_sp<SkColorSpace> fColorSpace = nullptr;
++    };
++
++    Colors fColors;
++    Interpolation fInterpolation {};
++};
++
++namespace SkShaders {
++
++inline sk_sp<SkShader> LinearGradient(SkPoint const pts[2], SkGradient const& gradient, SkMatrix const* localMatrix = nullptr)
++{
++    auto const& colors = gradient.fColors;
++    return SkGradientShader::MakeLinear(
++        pts,
++        colors.fColors.data(),
++        colors.fColorSpace,
++        colors.fPositions.empty() ? nullptr : colors.fPositions.data(),
++        static_cast<int>(colors.fColors.size()),
++        colors.fTileMode,
++        gradient.fInterpolation,
++        localMatrix);
++}
++
++inline sk_sp<SkShader> RadialGradient(SkPoint const& center, SkScalar radius, SkGradient const& gradient, SkMatrix const* localMatrix = nullptr)
++{
++    auto const& colors = gradient.fColors;
++    return SkGradientShader::MakeRadial(
++        center,
++        radius,
++        colors.fColors.data(),
++        colors.fColorSpace,
++        colors.fPositions.empty() ? nullptr : colors.fPositions.data(),
++        static_cast<int>(colors.fColors.size()),
++        colors.fTileMode,
++        gradient.fInterpolation,
++        localMatrix);
++}
++
++inline sk_sp<SkShader> TwoPointConicalGradient(SkPoint const& start, SkScalar startRadius, SkPoint const& end, SkScalar endRadius, SkGradient const& gradient, SkMatrix const* localMatrix = nullptr)
++{
++    auto const& colors = gradient.fColors;
++    return SkGradientShader::MakeTwoPointConical(
++        start,
++        startRadius,
++        end,
++        endRadius,
++        colors.fColors.data(),
++        colors.fColorSpace,
++        colors.fPositions.empty() ? nullptr : colors.fPositions.data(),
++        static_cast<int>(colors.fColors.size()),
++        colors.fTileMode,
++        gradient.fInterpolation,
++        localMatrix);
++}
++
++inline sk_sp<SkShader> SweepGradient(SkPoint const& center, SkScalar startAngle, SkScalar endAngle, SkGradient const& gradient, SkMatrix const* localMatrix = nullptr)
++{
++    auto const& colors = gradient.fColors;
++    return SkGradientShader::MakeSweep(
++        center.x(),
++        center.y(),
++        colors.fColors.data(),
++        colors.fColorSpace,
++        colors.fPositions.empty() ? nullptr : colors.fPositions.data(),
++        static_cast<int>(colors.fColors.size()),
++        colors.fTileMode,
++        startAngle,
++        endAngle,
++        gradient.fInterpolation,
++        localMatrix);
++}
++
++}
++
++#endif
+--- a/Services/Compositor/VideoFrameSkia.cpp
++++ b/Services/Compositor/VideoFrameSkia.cpp
+@@ -320,6 +320,38 @@
+     return SkColorSpace::MakeRGB(transfer_function, to_xyz_d50);
+ }
+ 
++// Skia 144 stores these light levels as floats and has no MakeUint16().
++// A later Skia adds that factory and skhdr::Metadata::makeToneMapColorFilter().
++// When the method is missing, tone mapping is skipped and the original frame is drawn.
++template<typename Information, typename MaxCLL, typename MaxFALL>
++auto content_light_level_information(MaxCLL max_cll, MaxFALL max_fall, int)
++    -> decltype(Information::MakeUint16(max_cll, max_fall))
++{
++    return Information::MakeUint16(max_cll, max_fall);
++}
++
++template<typename Information, typename MaxCLL, typename MaxFALL>
++Information content_light_level_information(MaxCLL max_cll, MaxFALL max_fall, long)
++{
++    return {
++        .fMaxCLL = static_cast<float>(max_cll),
++        .fMaxFALL = static_cast<float>(max_fall),
++    };
++}
++
++template<typename Metadata, typename ColorSpace>
++auto tone_map_color_filter(Metadata& metadata, float headroom, ColorSpace&& color_space, int)
++    -> decltype(metadata.makeToneMapColorFilter(headroom, color_space))
++{
++    return metadata.makeToneMapColorFilter(headroom, color_space);
++}
++
++template<typename Metadata, typename ColorSpace>
++sk_sp<SkColorFilter> tone_map_color_filter(Metadata&, float, ColorSpace&&, long)
++{
++    return nullptr;
++}
++
+ static skhdr::Metadata high_dynamic_range_metadata_of(Media::ColorMetadata const& color_metadata)
+ {
+     auto metadata = skhdr::Metadata::MakeEmpty();
+@@ -344,7 +376,7 @@
+     if (color_metadata.maximum_scene_luminance.has_value())
+         metadata.setContentLightLevelInformation({ .fMaxCLL = *color_metadata.maximum_scene_luminance, .fMaxFALL = 0 });
+     else if (auto const& information = color_metadata.content_light_level_information; information.has_value() && information->maximum_content_light_level != 0)
+-        metadata.setContentLightLevelInformation(skhdr::ContentLightLevelInformation::MakeUint16(information->maximum_content_light_level, information->maximum_frame_average_light_level));
++        metadata.setContentLightLevelInformation(content_light_level_information<skhdr::ContentLightLevelInformation>(information->maximum_content_light_level, information->maximum_frame_average_light_level, 0));
+     return metadata;
+ }
+ 
+@@ -381,7 +413,8 @@
+ 
+     // The headroom is in stops above SDR white.
+     static constexpr float standard_dynamic_range_headroom = 0;
+-    auto tone_map = high_dynamic_range_metadata_of(color_metadata).makeToneMapColorFilter(standard_dynamic_range_headroom, image_to_tone_map->colorSpace());
++    auto metadata = high_dynamic_range_metadata_of(color_metadata);
++    auto tone_map = tone_map_color_filter(metadata, standard_dynamic_range_headroom, image_to_tone_map->colorSpace(), 0);
+     if (!tone_map)
+         return image;
+     auto image_info = SkImageInfo::Make(image->width(), image->height(), kBGRA_8888_SkColorType, kPremul_SkAlphaType, output_color_space);

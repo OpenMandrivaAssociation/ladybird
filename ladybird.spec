@@ -1,26 +1,43 @@
 %define devname %mklibname Ladybird -d
-# sourcedate is taken from package-source.sh archive name
-# which is the same date the archive is created on. in format: YYYYMMDD
-%define sourcedate 20260125
+# Upstream release 2026.48.0, published 2026-11-26. The version stays a
+# date so it sorts with the older snapshots. 20261126 is that release.
+%define sourcedate 20261126
 
 Name:		ladybird
 Version:	0.0.0~%{sourcedate}
-Release:	2
-# Using date-stamped source tarball created by package-source.sh script
-Source0:	ladybird-%{sourcedate}.tar.zst
-#Source0:	https://github.com/LadybirdBrowser/ladybird/archive/refs/heads/master.tar.gz
-# Usually downloaded at build time
-Source10:	https://curl.se/ca/cacert-2025-12-02.pem
-Source11:	https://raw.githubusercontent.com/publicsuffix/list/master/public_suffix_list.dat
-Summary:	Early preview of a truly independent web browser
+Release:	1
+Summary:	Independent web browser
 URL:		https://ladybird.org/
 License:	BSD-2-Clause
 Group:		Applications/Internet
+Source0:	ladybird-%{sourcedate}.tar.gz
+# Cargo vendor of the workspace lock. No wrapper directory: it extracts
+# as vendor/ inside the source tree.
+Source1:	ladybird-%{sourcedate}-cargo-vendor.tar.zst
+# Chromium HSTS preload list, JSON with comments. Required while network
+# downloads are off. environment.cmake reads it from Build/caches under
+# the source tree, not from the cmake build directory.
+Source2:	transport_security_state_static.json
+Patch0:		ladybird-system-libs.patch
+Patch1:		ladybird-rustc-1.100.patch
+Patch2:		ladybird-openssl-4.1.patch
+Patch3:		ladybird-wuffs-warnings.patch
+Patch4:		ladybird-skia-144-gradient.patch
+Patch5:		ladybird-libedit-function.patch
+
 BuildRequires:	cmake
+BuildRequires:	git
+BuildRequires:	cargo
+BuildRequires:	rust
+BuildRequires:	python
+BuildRequires:	zstd
+BuildRequires:	glslang
 BuildSystem:	cmake
 BuildOption:	-DENABLE_NETWORK_DOWNLOADS:BOOL=OFF
-BuildOption:	-DENABLE_CACERT_DOWNLOAD:BOOL=OFF
-BuildOption:	-DENABLE_QT=ON
+BuildOption:	-DLADYBIRD_ENABLE_UPDATE_CHECK:BOOL=OFF
+BuildOption:	-DLADYBIRD_ENABLE_CCACHE:BOOL=OFF
+BuildOption:	-DLADYBIRD_VERSION=2026.48.0
+
 BuildRequires:	cmake(Qt6Core)
 BuildRequires:	cmake(Qt6CoreTools)
 BuildRequires:	cmake(Qt6DBus)
@@ -29,53 +46,51 @@ BuildRequires:	cmake(Qt6GuiTools)
 BuildRequires:	cmake(Qt6Network)
 BuildRequires:	cmake(Qt6Widgets)
 BuildRequires:	cmake(Qt6WidgetsTools)
+BuildRequires:	cmake(Qt6Positioning)
 BuildRequires:	cmake(CURL)
 BuildRequires:	cmake(simdutf)
 BuildRequires:	cmake(FastFloat)
 BuildRequires:	cmake(SDL3)
 BuildRequires:	pkgconfig(harfbuzz)
-BuildRequires:	pkgconfig(libtommath)
-BuildRequires:	pkgconfig(libavif)
-BuildRequires:	pkgconfig(python3)
+BuildRequires:	cmake(libavif)
+BuildRequires:	cmake(simdjson)
+BuildRequires:	cmake(mimalloc)
+BuildRequires:	cmake(zmij)
+BuildRequires:	cmake(VulkanHeaders)
+BuildRequires:	cmake(VulkanMemoryAllocator)
+BuildRequires:	wuffs
+BuildRequires:	llvm-libc-headers
 BuildRequires:	pkgconfig(fontconfig)
 BuildRequires:	pkgconfig(libwoff2dec)
-BuildRequires:	pkgconfig(libwoff2enc)
 BuildRequires:	pkgconfig(libjpeg)
 BuildRequires:	pkgconfig(zlib)
 BuildRequires:	pkgconfig(libpng)
-BuildRequires:	pkgconfig(libjxl)
+BuildRequires:	pkgconfig(libwebp)
 BuildRequires:	pkgconfig(libpulse)
 BuildRequires:	pkgconfig(libavcodec)
-BuildRequires:	pkgconfig(libavformat)
 BuildRequires:	pkgconfig(libavutil)
+BuildRequires:	pkgconfig(libswresample)
 BuildRequires:	pkgconfig(skia)
 BuildRequires:	pkgconfig(angle)
 BuildRequires:	pkgconfig(openssl)
-BuildRequires:	pkgconfig(simdjson)
 BuildRequires:	pkgconfig(sqlite3)
 BuildRequires:	pkgconfig(libcurl)
-BuildRequires:	pkgconfig(xcb-xkb)
-BuildRequires:	pkgconfig(xkbcommon-x11)
-BuildRequires:	pkgconfig(xkbcommon)
-BuildRequires:	pkgconfig(xkbcomp)
-BuildRequires:	pkgconfig(xkbfile)
-BuildRequires:	pkgconfig(xkbregistry)
-
-%patchlist
-ladybird-compile.patch
-# above patch fixes build by modifying internal subpackage LibGfx
-# CMakeLists harfbuzz detection to use pkgconfig method and also fixes
-# fontconfig detection in a similar way but wraps it in the HAS_FONTCONFIG flag
-# in line with the other CMakeLists fontconfig entries.
-ladybird-skia-skcms-linkage.patch
+BuildRequires:	pkgconfig(libedit)
+BuildRequires:	pkgconfig(libpsl)
+BuildRequires:	pkgconfig(dbus-1)
+BuildRequires:	pkgconfig(gio-2.0)
+BuildRequires:	pkgconfig(gio-unix-2.0)
+BuildRequires:	pkgconfig(xcb-icccm)
+BuildRequires:	pkgconfig(wayland-client)
+BuildRequires:	pkgconfig(wayland-scanner)
+BuildRequires:	pkgconfig(libdrm)
+BuildRequires:	pkgconfig(vulkan)
 
 %description
-An independent web browser, not using the Chromium or Firefox rendering
-engines or forks thereof.
+Ladybird is an independent web browser. It does not use the Chromium
+or Firefox rendering engines.
 
-THIS IS AN EARLY PREVIEW VERSION. A first usable alpha version is planned
-for Summer 2026. These early previews are not fully working yet, but can
-help curious people see the progress and catch bugs.
+This package is the 2026.48.0 alpha. It is still an early preview.
 
 %package -n %{devname}
 Summary:	Development files for %{name}
@@ -83,22 +98,33 @@ Group:		Development/Libraries
 Requires:	%{name} = %{EVRD}
 
 %description -n %{devname}
-Development files for %{name}
+Development files for %{name}.
 
 %prep -a
-mkdir -p _OMV_rpm_build/caches/CACERT _OMV_rpm_build/caches/PublicSuffix _OMV_rpm_build/Lagom
-cp %{S:10} _OMV_rpm_build/caches/CACERT/
-cp %{S:10} _OMV_rpm_build/Lagom/cacert.pem
-cp %{S:11} _OMV_rpm_build/caches/PublicSuffix/public_suffix_list.dat
+zstd -dc %{SOURCE1} | tar -xf -
+mkdir -p Build/caches/HSTSPreload .cargo
+cp -a %{SOURCE2} Build/caches/HSTSPreload/transport_security_state_static.json
+cat > .cargo/config.toml << 'EOF'
+[source.crates-io]
+replace-with = "vendored-sources"
+
+[source.vendored-sources]
+directory = "vendor"
+EOF
+printf '%s\n' 5eb636e3ecfac0bdfdc6d56558cba8ac9b71d514 > REVISION
 
 %build -p
-export LD_LIBRARY_PATH=$(pwd)/_OMV_rpm_build/%{_lib}
+export CARGO_NET_OFFLINE=true
+export CARGO_HOME="%{_builddir}/ladybird-cargo-home"
+mkdir -p "$CARGO_HOME"
 
 %install -a
-rm %{buildroot}%{_prefix}/COMMIT
+rm -f %{buildroot}%{_prefix}/COMMIT
 
 %files
+%license LICENSE
 %{_bindir}/Ladybird
+%{_bindir}/WebDriver
 %{_bindir}/js
 %{_bindir}/wasm
 %{_libdir}/*.so.*
@@ -113,4 +139,4 @@ rm %{buildroot}%{_prefix}/COMMIT
 %files -n %{devname}
 %{_includedir}/*
 %{_libdir}/*.so
-%{_libdir}/*.a
+%{_libdir}/liblagom-main.a

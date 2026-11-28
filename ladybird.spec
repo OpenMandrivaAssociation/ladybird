@@ -37,6 +37,8 @@ BuildOption:	-DENABLE_NETWORK_DOWNLOADS:BOOL=OFF
 BuildOption:	-DLADYBIRD_ENABLE_UPDATE_CHECK:BOOL=OFF
 BuildOption:	-DLADYBIRD_ENABLE_CCACHE:BOOL=OFF
 BuildOption:	-DLADYBIRD_VERSION=2026.48.0
+# The web tests create a venv with ensurepip, which needs a network.
+BuildOption:	-DBUILD_TESTING:BOOL=OFF
 
 BuildRequires:	cmake(Qt6Core)
 BuildRequires:	cmake(Qt6CoreTools)

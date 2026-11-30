@@ -1,7 +1,7 @@
 %define devname %mklibname Ladybird -d
-# Upstream release 2026.48.0, published 2026-11-26. The version stays a
-# date so it sorts with the older snapshots. 20261126 is that release.
-%define sourcedate 20261126
+# Upstream release 2026.48.2, published 2026-11-30. The version stays a
+# date so it sorts with the older snapshots.
+%define sourcedate 20261130
 # LTO debug info has overlapping address ranges, so gdb-add-index fails.
 %undefine _include_gdb_index
 
@@ -13,9 +13,9 @@ URL:		https://ladybird.org/
 License:	BSD-2-Clause
 Group:		Applications/Internet
 Source0:	ladybird-%{sourcedate}.tar.gz
-# Cargo vendor of the workspace lock. No wrapper directory: it extracts
-# as vendor/ inside the source tree.
-Source1:	ladybird-%{sourcedate}-cargo-vendor.tar.zst
+# Cargo vendor of the workspace lock. The 2026.48.2 lock matches the
+# 20261126 vendor. No wrapper directory: it extracts as vendor/.
+Source1:	ladybird-20261126-cargo-vendor.tar.zst
 # Chromium HSTS preload list, JSON with comments. Required while network
 # downloads are off. environment.cmake reads it from Build/caches under
 # the source tree, not from the cmake build directory.
@@ -38,7 +38,7 @@ BuildSystem:	cmake
 BuildOption:	-DENABLE_NETWORK_DOWNLOADS:BOOL=OFF
 BuildOption:	-DLADYBIRD_ENABLE_UPDATE_CHECK:BOOL=OFF
 BuildOption:	-DLADYBIRD_ENABLE_CCACHE:BOOL=OFF
-BuildOption:	-DLADYBIRD_VERSION=2026.48.0
+BuildOption:	-DLADYBIRD_VERSION=2026.48.2
 # The web tests create a venv with ensurepip, which needs a network.
 BuildOption:	-DBUILD_TESTING:BOOL=OFF
 
@@ -98,7 +98,7 @@ BuildRequires:	pkgconfig(vulkan)
 Ladybird is an independent web browser. It does not use the Chromium
 or Firefox rendering engines.
 
-This package is the 2026.48.0 alpha. It is still an early preview.
+This package is the 2026.48.2 alpha. It is still an early preview.
 
 %package -n %{devname}
 Summary:	Development files for %{name}
@@ -119,7 +119,7 @@ replace-with = "vendored-sources"
 [source.vendored-sources]
 directory = "vendor"
 EOF
-printf '%s\n' 5eb636e3ecfac0bdfdc6d56558cba8ac9b71d514 > REVISION
+printf '%s\n' 962a077f55ae063fd1e5ef529ac1c22a87972af5 > REVISION
 
 %build -p
 export CARGO_NET_OFFLINE=true

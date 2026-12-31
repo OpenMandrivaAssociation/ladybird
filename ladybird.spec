@@ -92,6 +92,11 @@ BuildRequires:	pkgconfig(wayland-client)
 BuildRequires:	pkgconfig(wayland-scanner)
 BuildRequires:	pkgconfig(libdrm)
 BuildRequires:	pkgconfig(vulkan)
+BuildRequires:	pkgconfig(libva)
+BuildRequires:	pkgconfig(libva-drm)
+# Video decode dlopens libva.so.2 and libva-drm.so.2.
+Requires:	%{_lib}va
+Requires:	%{_lib}va-drm
 
 %description
 Ladybird is an independent web browser. It does not use the Chromium

@@ -1,7 +1,7 @@
 %define devname %mklibname Ladybird -d
-# Upstream release 2026.48.2, published 2026-11-30. The version stays a
+# Upstream release 2026.53.1, published 2026-12-31. The version stays a
 # date so it sorts with the older snapshots.
-%define sourcedate 20261130
+%define sourcedate 20261231
 # LTO debug info has overlapping address ranges, so gdb-add-index fails.
 %undefine _include_gdb_index
 
@@ -13,19 +13,18 @@ URL:		https://ladybird.org/
 License:	BSD-2-Clause
 Group:		Applications/Internet
 Source0:	ladybird-%{sourcedate}.tar.gz
-# Cargo vendor of the workspace lock. The 2026.48.2 lock matches the
-# 20261126 vendor. No wrapper directory: it extracts as vendor/.
-Source1:	ladybird-20261126-cargo-vendor.tar.zst
+# Cargo vendor of the workspace lock. No wrapper directory: it extracts
+# as vendor/.
+Source1:	ladybird-20261231-cargo-vendor.tar.zst
 # Chromium HSTS preload list, JSON with comments. Required while network
 # downloads are off. environment.cmake reads it from Build/caches under
 # the source tree, not from the cmake build directory.
 Source2:	transport_security_state_static.json
 Patch0:		ladybird-system-libs.patch
 Patch1:		ladybird-rustc-1.100.patch
-Patch2:		ladybird-openssl-4.1.patch
-Patch3:		ladybird-wuffs-warnings.patch
-Patch4:		ladybird-skia-144-gradient.patch
-Patch5:		ladybird-libedit-function.patch
+Patch2:		ladybird-wuffs-warnings.patch
+Patch3:		ladybird-skia-144-gradient.patch
+Patch4:		ladybird-libedit-function.patch
 
 BuildRequires:	cmake
 BuildRequires:	git
@@ -38,7 +37,7 @@ BuildSystem:	cmake
 BuildOption:	-DENABLE_NETWORK_DOWNLOADS:BOOL=OFF
 BuildOption:	-DLADYBIRD_ENABLE_UPDATE_CHECK:BOOL=OFF
 BuildOption:	-DLADYBIRD_ENABLE_CCACHE:BOOL=OFF
-BuildOption:	-DLADYBIRD_VERSION=2026.48.2
+BuildOption:	-DLADYBIRD_VERSION=2026.53.1
 # The web tests create a venv with ensurepip, which needs a network.
 BuildOption:	-DBUILD_TESTING:BOOL=OFF
 
@@ -98,7 +97,7 @@ BuildRequires:	pkgconfig(vulkan)
 Ladybird is an independent web browser. It does not use the Chromium
 or Firefox rendering engines.
 
-This package is the 2026.48.2 alpha. It is still an early preview.
+This package is the 2026.53.1 alpha. It is still an early preview.
 
 %package -n %{devname}
 Summary:	Development files for %{name}
@@ -119,7 +118,7 @@ replace-with = "vendored-sources"
 [source.vendored-sources]
 directory = "vendor"
 EOF
-printf '%s\n' 962a077f55ae063fd1e5ef529ac1c22a87972af5 > REVISION
+printf '%s\n' bfaa25584bf46c235452176ab9225e4927d68e03 > REVISION
 
 %build -p
 export CARGO_NET_OFFLINE=true

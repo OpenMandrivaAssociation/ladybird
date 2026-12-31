@@ -1,11 +1,18 @@
-System rustc is 1.100. Atomic::fetch_update was renamed to try_update, and
--Dwarnings turns that deprecation into an error in Ladybird's crates and in
-the vendored crates.io dependencies. Upstream still pins Rust 1.98.
-diff --git a/Meta/CMake/rust_crate.cmake b/Meta/CMake/rust_crate.cmake
+Cooker rustc is 1.101. Atomic::fetch_update was renamed to try_update, and
+-Dwarnings turns that deprecation into an error in vendored crates. Upstream
+still pins Rust 1.98.
+
 --- a/Meta/CMake/rust_crate.cmake
 +++ b/Meta/CMake/rust_crate.cmake
-@@ -24,3 +24,3 @@ endif()
+@@ -40,7 +40,10 @@
+ endif()
+ 
  # Compiler flags shared by Rust libraries, binaries, and tests.
--set(RUSTC_TARGET_FLAGS -Dwarnings ${RUSTC_TARGET_CPU_FLAGS} ${RUSTC_TARGET_FRAME_POINTER_FLAGS})
-+set(RUSTC_TARGET_FLAGS -Dwarnings -Adeprecated ${RUSTC_TARGET_CPU_FLAGS} ${RUSTC_TARGET_FRAME_POINTER_FLAGS})
- list(JOIN RUSTC_TARGET_FLAGS " " RUSTC_TARGET_FLAGS)
+-set(RUSTC_TARGET_FLAGS -Dwarnings -Csymbol-mangling-version=v0 ${RUSTC_TARGET_CPU_FLAGS} ${RUSTC_TARGET_FRAME_POINTER_FLAGS})
++# Cooker rustc is newer than the 1.98 pin. Atomic::fetch_update was renamed
++# to try_update, and -Dwarnings turns that deprecation into an error in
++# vendored crates. Allow the deprecation until those crates move.
++set(RUSTC_TARGET_FLAGS -Dwarnings -Adeprecated -Csymbol-mangling-version=v0 ${RUSTC_TARGET_CPU_FLAGS} ${RUSTC_TARGET_FRAME_POINTER_FLAGS})
+ if (BUILD_SHARED_LIBS)
+     list(APPEND RUSTC_TARGET_FLAGS --cfg ladybird_shared_libs)
+ endif()

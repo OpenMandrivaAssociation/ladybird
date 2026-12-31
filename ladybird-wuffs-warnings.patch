@@ -1,9 +1,9 @@
 Wuffs' amalgamated header has a C++ wrapper whose virtual methods do not
-say override. Ladybird compiles that header into the GIF loader with -Werror.
+say override. The GIF shim compiles that header with -Werror.
 
---- a/Libraries/LibGfx/ImageFormats/GIFLoader.cpp
-+++ b/Libraries/LibGfx/ImageFormats/GIFLoader.cpp
-@@ -24,7 +24,12 @@
+--- a/Libraries/LibImageDecoders/GIFShim.cpp
++++ b/Libraries/LibImageDecoders/GIFShim.cpp
+@@ -18,7 +18,12 @@
  #define WUFFS_CONFIG__MODULE__GIF
  #define WUFFS_CONFIG__MODULE__LZW
  
@@ -14,5 +14,5 @@ say override. Ladybird compiles that header into the GIF loader with -Werror.
  #include <wuffs/wuffs-v0.3.c>
 +#pragma GCC diagnostic pop
  
- template<>
- constexpr bool AllocatedWithSystemAllocator<wuffs_gif__decoder> = true;
+ // The functions that Libraries/LibImageDecoders/Rust/src/gif.rs decodes GIFs with.
+ 

@@ -1,23 +1,10 @@
-Skia 144 has the gradient interpolation Ladybird uses, on SkGradientShader
-rather than the later SkGradient / SkShaders helpers. Map those calls when
-effects/SkGradient.h is not installed. The same milestone stores HDR light
-levels as floats and has no tone-map color filter, so that path falls back
-to drawing the original frame.
+Skia 144 has gradient interpolation on SkGradientShader, not SkGradient.
+HDR light levels are floats and there is no MakeUint16() or
+makeToneMapColorFilter(); without the filter the original frame is drawn.
 
---- a/Services/Compositor/Canvas2DCommandPlayer.cpp
-+++ b/Services/Compositor/Canvas2DCommandPlayer.cpp
-@@ -30,7 +30,7 @@
- #include <core/SkPathBuilder.h>
- #include <core/SkSurface.h>
- #include <effects/SkDashPathEffect.h>
--#include <effects/SkGradient.h>
-+#include <Compositor/SkGradient144.h>
- #include <effects/SkImageFilters.h>
- 
- // NB: GPU canvases share the compositor's Skia context.
---- a/Services/Compositor/DisplayListPlayerSkia.cpp
-+++ b/Services/Compositor/DisplayListPlayerSkia.cpp
-@@ -26,7 +26,7 @@
+--- a/Services/Compositor/SkiaPainter.cpp
++++ b/Services/Compositor/SkiaPainter.cpp
+@@ -28,7 +28,7 @@
  #include <core/SkSurfaceProps.h>
  #include <core/SkTextBlob.h>
  #include <effects/SkDashPathEffect.h>
@@ -133,29 +120,28 @@ to drawing the original frame.
 +#endif
 --- a/Services/Compositor/VideoFrameSkia.cpp
 +++ b/Services/Compositor/VideoFrameSkia.cpp
-@@ -320,6 +320,38 @@
-     return SkColorSpace::MakeRGB(transfer_function, to_xyz_d50);
+@@ -402,7 +402,11 @@
+     if (color_metadata.maximum_scene_luminance.has_value())
+         metadata.setContentLightLevelInformation({ .fMaxCLL = *color_metadata.maximum_scene_luminance, .fMaxFALL = 0 });
+     else if (auto const& information = color_metadata.content_light_level_information; information.has_value() && information->maximum_content_light_level != 0)
+-        metadata.setContentLightLevelInformation(skhdr::ContentLightLevelInformation::MakeUint16(information->maximum_content_light_level, information->maximum_frame_average_light_level));
++        // Skia 144 stores light levels as floats and has no MakeUint16().
++        metadata.setContentLightLevelInformation({
++            .fMaxCLL = static_cast<float>(information->maximum_content_light_level),
++            .fMaxFALL = static_cast<float>(information->maximum_frame_average_light_level),
++        });
+     return metadata;
  }
  
-+// Skia 144 stores these light levels as floats and has no MakeUint16().
-+// A later Skia adds that factory and skhdr::Metadata::makeToneMapColorFilter().
-+// When the method is missing, tone mapping is skipped and the original frame is drawn.
-+template<typename Information, typename MaxCLL, typename MaxFALL>
-+auto content_light_level_information(MaxCLL max_cll, MaxFALL max_fall, int)
-+    -> decltype(Information::MakeUint16(max_cll, max_fall))
-+{
-+    return Information::MakeUint16(max_cll, max_fall);
-+}
-+
-+template<typename Information, typename MaxCLL, typename MaxFALL>
-+Information content_light_level_information(MaxCLL max_cll, MaxFALL max_fall, long)
-+{
-+    return {
-+        .fMaxCLL = static_cast<float>(max_cll),
-+        .fMaxFALL = static_cast<float>(max_fall),
-+    };
-+}
-+
+--- a/Services/Compositor/ColorSpaceSkia.cpp
++++ b/Services/Compositor/ColorSpaceSkia.cpp
+@@ -205,10 +205,28 @@
+     return image->reinterpretColorSpace(move(color_space));
+ }
+ 
++// Skia 144 has no skhdr::Metadata::makeToneMapColorFilter(). A later
++// milestone adds it. Without the method, tone mapping is skipped and the
++// caller draws the original frame.
 +template<typename Metadata, typename ColorSpace>
 +auto tone_map_color_filter(Metadata& metadata, float headroom, ColorSpace&& color_space, int)
 +    -> decltype(metadata.makeToneMapColorFilter(headroom, color_space))
@@ -169,25 +155,13 @@ to drawing the original frame.
 +    return nullptr;
 +}
 +
- static skhdr::Metadata high_dynamic_range_metadata_of(Media::ColorMetadata const& color_metadata)
+ static sk_sp<SkImage> tone_mapped_into_standard_dynamic_range(skhdr::Metadata const& metadata, sk_sp<SkImage> image, GrDirectContext* gr_context, sk_sp<SkColorSpace> output_color_space)
  {
-     auto metadata = skhdr::Metadata::MakeEmpty();
-@@ -344,7 +376,7 @@
-     if (color_metadata.maximum_scene_luminance.has_value())
-         metadata.setContentLightLevelInformation({ .fMaxCLL = *color_metadata.maximum_scene_luminance, .fMaxFALL = 0 });
-     else if (auto const& information = color_metadata.content_light_level_information; information.has_value() && information->maximum_content_light_level != 0)
--        metadata.setContentLightLevelInformation(skhdr::ContentLightLevelInformation::MakeUint16(information->maximum_content_light_level, information->maximum_frame_average_light_level));
-+        metadata.setContentLightLevelInformation(content_light_level_information<skhdr::ContentLightLevelInformation>(information->maximum_content_light_level, information->maximum_frame_average_light_level, 0));
-     return metadata;
- }
- 
-@@ -381,7 +413,8 @@
- 
-     // The headroom is in stops above SDR white.
      static constexpr float standard_dynamic_range_headroom = 0;
--    auto tone_map = high_dynamic_range_metadata_of(color_metadata).makeToneMapColorFilter(standard_dynamic_range_headroom, image_to_tone_map->colorSpace());
-+    auto metadata = high_dynamic_range_metadata_of(color_metadata);
-+    auto tone_map = tone_map_color_filter(metadata, standard_dynamic_range_headroom, image_to_tone_map->colorSpace(), 0);
+-    auto tone_map = metadata.makeToneMapColorFilter(standard_dynamic_range_headroom, image->colorSpace());
++    // Copy: makeToneMapColorFilter is non-const on the milestones that have it.
++    auto metadata_copy = metadata;
++    auto tone_map = tone_map_color_filter(metadata_copy, standard_dynamic_range_headroom, image->colorSpace(), 0);
      if (!tone_map)
-         return image;
+         return nullptr;
      auto image_info = SkImageInfo::Make(image->width(), image->height(), kBGRA_8888_SkColorType, kPremul_SkAlphaType, output_color_space);

@@ -142,11 +142,14 @@ mkdir -p "$CARGO_HOME"
 
 %install -a
 rm -f %{buildroot}%{_prefix}/COMMIT
+# The browser installs as ladybird. WebDriver is built as
+# ladybird-driver and cmake does not install that target (ABF 725493).
+install -m 755 _OMV_rpm_build/bin/ladybird-driver %{buildroot}%{_bindir}/ladybird-driver
 
 %files
 %license LICENSE
-%{_bindir}/Ladybird
-%{_bindir}/WebDriver
+%{_bindir}/ladybird
+%{_bindir}/ladybird-driver
 %{_bindir}/js
 %{_bindir}/wasm
 %{_libdir}/*.so.*

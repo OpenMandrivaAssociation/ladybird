@@ -20,6 +20,9 @@ Source1:	ladybird-20261231-cargo-vendor.tar.zst
 # downloads are off. environment.cmake reads it from Build/caches under
 # the source tree, not from the cmake build directory.
 Source2:	transport_security_state_static.json
+# Noto COLRv1 emoji, pinned to the revision Meta/CMake/noto_emoji.cmake downloads.
+Source3:	Noto-COLRv1.ttf
+Source4:	noto-emoji-LICENSE
 Patch0:		ladybird-system-libs.patch
 Patch1:		ladybird-rustc-1.100.patch
 Patch2:		ladybird-wuffs-warnings.patch
@@ -116,6 +119,9 @@ Development files for %{name}.
 zstd -dc %{SOURCE1} | tar -xf -
 mkdir -p Build/caches/HSTSPreload .cargo
 cp -a %{SOURCE2} Build/caches/HSTSPreload/transport_security_state_static.json
+mkdir -p Build/caches/NotoEmoji/8998f5dd683424a73e2314a8c1f1e359c19e8742
+cp -a %{SOURCE3} Build/caches/NotoEmoji/8998f5dd683424a73e2314a8c1f1e359c19e8742/Noto-COLRv1.ttf
+cp -a %{SOURCE4} Build/caches/NotoEmoji/8998f5dd683424a73e2314a8c1f1e359c19e8742/LICENSE
 cat > .cargo/config.toml << 'EOF'
 [source.crates-io]
 replace-with = "vendored-sources"

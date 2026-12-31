@@ -2,3 +2,5 @@ sources:
   transport_security_state_static.json: 5897e73fd19f4ba0d4431d761ccd560f6a0c57d2
   ladybird-20261231.tar.gz: 63ce208851d71e5fac7417f801d0044e4ec26aec
   ladybird-20261231-cargo-vendor.tar.zst: 9aa2ddac9989b0bf1caf8a4fee1e353fa4268aae
+  Noto-COLRv1.ttf: 6e08b3378d3ad3fb1a7640d7c16f315556480868
+  noto-emoji-LICENSE: ec660b17dff69058c2bbf122ca85ab83b920fce7

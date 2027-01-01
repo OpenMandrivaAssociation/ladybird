@@ -164,4 +164,4 @@ install -m 755 _OMV_rpm_build/bin/ladybird-driver %{buildroot}%{_bindir}/ladybir
 %files -n %{devname}
 %{_includedir}/*
 %{_libdir}/*.so
-%{_libdir}/liblagom-main.a
+%{_libdir}/*.a
